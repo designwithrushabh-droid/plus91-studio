@@ -1076,29 +1076,40 @@ function buildBigSlider(slug){
 /* ============ HERO REEL SLIDER ============ */
 let reelIO = null;
 
+function resetReelCard(c){
+  c.classList.remove('is-playing');
+  const fill = c.querySelector('.reel-progress-fill');
+  if(fill){
+    fill.classList.remove('animate');
+    fill.style.width = '0%';
+  }
+  const icon = c.querySelector('.play');
+  if(icon) icon.textContent = '▶';
+  const videoContainer = c.querySelector('.phone-video-container');
+  if(videoContainer){
+    const oldVideo = videoContainer.querySelector('video');
+    if(oldVideo){
+      oldVideo.onplay = null;
+      oldVideo.onpause = null;
+      oldVideo.onended = null;
+      oldVideo.ontimeupdate = null;
+      oldVideo.onloadedmetadata = null;
+      oldVideo.pause();
+    }
+    videoContainer.innerHTML = '';
+    videoContainer.style.display = 'none';
+  }
+  const playBtnOverlay = c.querySelector('.phone-play-btn');
+  if(playBtnOverlay) playBtnOverlay.style.opacity = '0';
+  const soundToggle = c.querySelector('.sound-toggle');
+  if(soundToggle) soundToggle.innerHTML = '🔇 Muted';
+}
+
 function setPlayingCard(card){
   if(!card || card.classList.contains('is-playing')) return;
   
   // Stop and reset all other cards
-  document.querySelectorAll('.reel-card.is-playing').forEach(c=>{
-    c.classList.remove('is-playing');
-    const fill = c.querySelector('.reel-progress-fill');
-    if(fill) {
-      fill.classList.remove('animate');
-      fill.style.width = '0%';
-    }
-    const icon = c.querySelector('.play');
-    if(icon) icon.textContent = '▶';
-    const videoContainer = c.querySelector('.phone-video-container');
-    if(videoContainer){
-      videoContainer.innerHTML = '';
-      videoContainer.style.display = 'none';
-    }
-    const playBtnOverlay = c.querySelector('.phone-play-btn');
-    if(playBtnOverlay) playBtnOverlay.style.opacity = '0';
-    const soundToggle = c.querySelector('.sound-toggle');
-    if(soundToggle) soundToggle.innerHTML = '🔇 Muted';
-  });
+  document.querySelectorAll('.reel-card.is-playing').forEach(resetReelCard);
 
   card.classList.add('is-playing');
   const icon = card.querySelector('.play');
@@ -1110,8 +1121,13 @@ function setPlayingCard(card){
   const fill = card.querySelector('.reel-progress-fill');
   const playBtnOverlay = card.querySelector('.phone-play-btn');
   const soundToggle = card.querySelector('.sound-toggle');
+  const durEl = card.querySelector('.dur');
 
   if(videoUrl && videoContainer){
+    // Never auto-advance via the 4-second timer while a video slide is active
+    clearInterval(reelTimer);
+    reelTimer = null;
+
     videoContainer.style.display = 'block';
     const isDrishyam = videoUrl.includes('Drishyam1');
     const scaleStyle = isDrishyam ? 'transform: scale(1.03);' : '';
@@ -1119,18 +1135,26 @@ function setPlayingCard(card){
     const posterAttr = thumbUrl ? `poster="${thumbUrl}"` : '';
     videoContainer.innerHTML = `<video src="${safeUrl}" ${posterAttr} playsinline preload="metadata" style="width:100%; height:100%; object-fit:cover; ${scaleStyle}"></video>`;
     const video = videoContainer.querySelector('video');
-    
-    // Disable auto-cycle timer while video is playing
-    clearInterval(reelTimer);
+
+    video.onloadedmetadata = () => {
+      if(durEl && video.duration && isFinite(video.duration)){
+        const mins = Math.floor(video.duration / 60);
+        const secs = Math.floor(video.duration % 60).toString().padStart(2, '0');
+        durEl.textContent = `${mins}:${secs}`;
+      }
+    };
     
     // Attempt unmuted play first; fall back to muted autoplay if browser blocks sound
+    let fallingBackToMuted = false;
     video.muted = false;
     if(soundToggle) soundToggle.innerHTML = '🔊 Sound';
     
     video.play().catch(() => {
+      fallingBackToMuted = true;
       video.muted = true;
       if(soundToggle) soundToggle.innerHTML = '🔇 Muted';
       video.play().catch(() => {
+        fallingBackToMuted = false;
         if(playBtnOverlay) playBtnOverlay.style.opacity = '1';
         if(icon) icon.textContent = '▶';
       });
@@ -1143,11 +1167,13 @@ function setPlayingCard(card){
     };
     
     video.onplay = () => {
+      fallingBackToMuted = false;
       if(playBtnOverlay) playBtnOverlay.style.opacity = '0';
       if(icon) icon.textContent = '❚❚';
     };
     
     video.onpause = () => {
+      if(fallingBackToMuted) return;
       if(playBtnOverlay) playBtnOverlay.style.opacity = '1';
       if(icon) icon.textContent = '▶';
     };
@@ -1160,7 +1186,6 @@ function setPlayingCard(card){
         if(activeIndex !== -1){
           const nextIndex = (activeIndex + 1) % cards.length;
           cards[nextIndex].scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'});
-          startReelAutoCycle(slider);
         }
       }
     };
@@ -1171,6 +1196,7 @@ function setPlayingCard(card){
         e.stopPropagation();
         video.muted = !video.muted;
         soundToggle.innerHTML = video.muted ? '🔇 Muted' : '🔊 Sound';
+        if(video.paused) video.play().catch(()=>{});
       };
     }
     
@@ -1196,7 +1222,7 @@ function setPlayingCard(card){
       }
     };
   } else {
-    // Fallback: 4-second CSS progress animation
+    // Fallback for non-video slides: 4-second CSS progress animation
     if(fill){
       fill.style.width = '0%';
       fill.classList.remove('animate');
@@ -1204,33 +1230,15 @@ function setPlayingCard(card){
       fill.classList.add('animate');
     }
     
-    // Ensure auto-cycle timer is running
     const slider = document.getElementById('reelSlider');
     if(slider) startReelAutoCycle(slider);
   }
 }
 
 function stopAllReels(){
-  document.querySelectorAll('.reel-card.is-playing').forEach(c=>{
-    c.classList.remove('is-playing');
-    const fill = c.querySelector('.reel-progress-fill');
-    if(fill) {
-      fill.classList.remove('animate');
-      fill.style.width = '0%';
-    }
-    const icon = c.querySelector('.play');
-    if(icon) icon.textContent = '▶';
-    const videoContainer = c.querySelector('.phone-video-container');
-    if(videoContainer){
-      videoContainer.innerHTML = '';
-      videoContainer.style.display = 'none';
-    }
-    const playBtnOverlay = c.querySelector('.phone-play-btn');
-    if(playBtnOverlay) playBtnOverlay.style.opacity = '0';
-    const soundToggle = c.querySelector('.sound-toggle');
-    if(soundToggle) soundToggle.innerHTML = '🔇 Muted';
-  });
+  document.querySelectorAll('.reel-card.is-playing').forEach(resetReelCard);
   clearInterval(reelTimer);
+  reelTimer = null;
 }
 
 function updateReelCenter(){
@@ -1251,11 +1259,20 @@ function updateReelCenter(){
 let reelTimer = null;
 function startReelAutoCycle(slider){
   clearInterval(reelTimer);
+  reelTimer = null;
+  if(!slider) return;
+  const active = slider.querySelector('.reel-card.is-playing');
+  if(active && active.dataset.videoUrl) return;
   reelTimer = setInterval(()=>{
     if(!slider) return;
     const cards = Array.from(slider.querySelectorAll('.reel-card'));
     const activeIndex = cards.findIndex(c => c.classList.contains('is-playing'));
     if(activeIndex !== -1){
+      if(cards[activeIndex].dataset.videoUrl){
+        clearInterval(reelTimer);
+        reelTimer = null;
+        return;
+      }
       const nextIndex = (activeIndex + 1) % cards.length;
       cards[nextIndex].scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'});
     }
@@ -1290,23 +1307,22 @@ function initReelSlider(){
     slider.scrollBy({ left: getReelStep(), behavior: 'smooth' });
   };
 
-  startReelAutoCycle(slider);
-  slider.addEventListener('mouseenter', () => clearInterval(reelTimer));
+  slider.addEventListener('mouseenter', () => { clearInterval(reelTimer); reelTimer = null; });
   slider.addEventListener('mouseleave', () => startReelAutoCycle(slider));
-  slider.addEventListener('touchstart', () => clearInterval(reelTimer), {passive:true});
+  slider.addEventListener('touchstart', () => { clearInterval(reelTimer); reelTimer = null; }, {passive:true});
   slider.addEventListener('touchend', () => startReelAutoCycle(slider), {passive:true});
 
   if(reelIO) reelIO.disconnect();
   reelIO = new IntersectionObserver((entries)=>{
     entries.forEach(entry=>{
       if(entry.isIntersecting){ updateReelCenter(); startReelAutoCycle(slider); }
-      else { stopAllReels(); clearInterval(reelTimer); }
+      else { stopAllReels(); }
     });
   }, {threshold:0.35});
   reelIO.observe(wrap);
 
   setTimeout(updateReelCenter, 120);
-  activeTimers.push(()=>{ if(reelIO) reelIO.disconnect(); clearInterval(reelTimer); });
+  activeTimers.push(()=>{ if(reelIO) reelIO.disconnect(); clearInterval(reelTimer); reelTimer = null; });
 }
 
 let showcasePlayer = null;
