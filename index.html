@@ -141,7 +141,7 @@
   /* reel slider — hero */
   .reel-slider-wrap{position:relative; max-width:1100px; margin:70px auto 0;}
   .reel-slider{
-    display:flex; align-items:center; gap:22px; overflow-x:auto; scroll-snap-type:x mandatory;
+    display:flex; align-items:center; gap:28px; overflow-x:auto; scroll-snap-type:x mandatory;
     padding:34px 6px 20px; -webkit-overflow-scrolling:touch; scrollbar-width:none; position:relative; z-index:3;
   }
   .reel-slider::-webkit-scrollbar{display:none;}
@@ -161,7 +161,7 @@
   .car-btn:hover{background:#fff; border-color:#fff; color:#07050d;}
 
   @media(max-width:760px){
-    .reel-slider{gap:12px; padding:24px 6px 14px;}
+    .reel-slider{gap:20px; padding:24px 6px 14px;}
     .reel-spacer{flex:0 0 calc(50% - 59px);}
     .phone{width:118px; border-radius:18px;}
     .phone .title{font-size:13px; bottom:32px;}
@@ -327,12 +327,12 @@
   .car-dot.active{background:var(--purple-400); width:20px; border-radius:4px;}
 
   .projects-section{padding:20px 0 90px;}
-  .projects-grid, .longform-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:18px;}
+  .projects-grid, .longform-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:24px;}
   @media(max-width:900px){
-    .projects-grid, .longform-grid{grid-template-columns:repeat(2,1fr);}
+    .projects-grid, .longform-grid{grid-template-columns:repeat(2,1fr); gap:20px;}
   }
   @media(max-width:560px){
-    .projects-grid, .longform-grid{grid-template-columns:1fr !important; gap:20px !important; padding:0 16px !important;}
+    .projects-grid, .longform-grid{grid-template-columns:1fr !important; gap:24px !important; padding:0 16px !important;}
     .projects-grid .proj-card{max-width:280px; margin:0 auto; width:100%;}
     .longform-grid .proj-card{max-width:320px; margin:0 auto; width:100%;}
   }
@@ -423,22 +423,27 @@
       line-height: 1.2 !important;
       word-break: break-word;
     }
+  }
+
   .slide-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 24px;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 28px;
     margin: 20px 0 60px;
   }
-  @media(max-width:900px){
-    .slide-grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
+  .slide-grid .big-slide {
+    min-width: 0;
+    width: 100%;
+    aspect-ratio: 16/9;
   }
-  @media(max-width:560px){
+  @media(max-width:680px){
     .slide-grid {
       grid-template-columns: 1fr;
+      gap: 22px;
     }
-  }
+    .slide-grid .big-slide {
+      aspect-ratio: 16/10;
+    }
   }
 </style>
 </head>
@@ -1274,13 +1279,15 @@ function initReelSlider(){
     card.addEventListener('click', ()=> card.scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'}));
   });
 
+  const getReelStep = () => {
+    const gap = parseFloat(getComputedStyle(slider).gap) || 24;
+    return slider.querySelector('.reel-card').offsetWidth + gap;
+  };
   document.getElementById('reelPrev').onclick = () => {
-    const cardWidth = slider.querySelector('.reel-card').offsetWidth + 22;
-    slider.scrollBy({ left: -cardWidth, behavior: 'smooth' });
+    slider.scrollBy({ left: -getReelStep(), behavior: 'smooth' });
   };
   document.getElementById('reelNext').onclick = () => {
-    const cardWidth = slider.querySelector('.reel-card').offsetWidth + 22;
-    slider.scrollBy({ left: cardWidth, behavior: 'smooth' });
+    slider.scrollBy({ left: getReelStep(), behavior: 'smooth' });
   };
 
   startReelAutoCycle(slider);
